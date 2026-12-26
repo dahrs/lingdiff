@@ -25,11 +25,14 @@ Then: `curl "http://127.0.0.1:8000/compare?a=fra&b=ita"`. Interactive docs at
 
 ## Endpoints
 
-- `GET /compare?a=<code>&b=<code>` — full comparison. `a`/`b` each accept an ISO 639-3 code
-  (e.g. `fra`) or a glottocode (e.g. `stan1290`); the three hand-picked family/macrolanguage
-  "group" entities (Romance, Italic, Arabic) only have a glottocode (`roma1334`, `ital1284`,
-  `arab1395`), since they're not real ISO 639-3 languages. 404 if either code doesn't match
-  anything in the dataset.
+- `GET /compare?a=<code>&b=<code>` — full comparison. `a`/`b` each accept any ISO 639 code,
+  case-insensitive: 639-1 (`fr`), 639-2/B or /T (`fre`), 639-3 (`fra`), retired codes (`mol`)
+  and macrolanguages (`ar` -> Standard Arabic), or a glottocode (`stan1290`). The mapping is
+  `../docs/data/iso_aliases.json`, built by `pipeline/backfill_iso_aliases.py`; see the main
+  README's API section for the rules. The three hand-picked family/macrolanguage "group"
+  entities (Romance, Italic, Arabic) only have a glottocode (`roma1334`, `ital1284`,
+  `arab1395`). 404 if a code doesn't match anything, or if it's a macrolanguage covering
+  several profiles (the message lists their codes).
 - `GET /health` — liveness check.
 
 ## Code layout
@@ -55,6 +58,8 @@ not because the files themselves belong in the repo):
 - `~/.config/systemd/user/lingdiff-api-tunnel.service` — runs `cloudflared tunnel --url
   http://127.0.0.1:8000`, a free Cloudflare "quick tunnel" that exposes the local service
   publicly over HTTPS with no account, no domain, and no router/port-forwarding config needed.
+  Ordered after the API with `Wants=`, not `Requires=`: with `Requires=`, every API restart
+  also restarted the tunnel and so changed its URL.
 
 Both `systemctl --user enable --now`'d, and `loginctl enable-linger dahrs` (no sudo needed —
 a user can enable linger for their own account) makes them survive logout and reboot without

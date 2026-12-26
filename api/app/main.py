@@ -24,7 +24,7 @@ log = get_logger(__name__)
 
 app = FastAPI(
     title="lingdiff API",
-    description="Compare two languages (by ISO 639-3 code or glottocode) across phonology, "
+    description="Compare two languages (by any ISO 639 code or glottocode) across phonology, "
     "word order, morphology, writing system, family distance, and vocabulary origin.",
     version="0.1.0",
 )
@@ -46,17 +46,27 @@ def health() -> dict[str, str]:
 @app.get("/compare", response_model=ComparisonResponse)
 def compare(
     a: str = Query(
-        ..., description="First language: ISO 639-3 code or glottocode, e.g. 'fra' or 'stan1290'"
+        ...,
+        description="First language: any ISO 639 code (639-1, 639-2/B or /T, 639-3, including "
+        "retired codes and macrolanguages) or a glottocode, e.g. 'fr', 'fre', 'fra' or 'stan1290'",
     ),
-    b: str = Query(..., description="Second language: ISO 639-3 code or glottocode"),
+    b: str = Query(..., description="Second language: any ISO 639 code or a glottocode"),
 ) -> ComparisonResponse:
-    profile_a = _store.get(a)
-    if profile_a is None:
-        raise HTTPException(status_code=404, detail=f"Unknown language code: {a!r}")
-    profile_b = _store.get(b)
-    if profile_b is None:
-        raise HTTPException(status_code=404, detail=f"Unknown language code: {b!r}")
-    return compare_languages(profile_a, profile_b)
+    return compare_languages(_get_profile(a), _get_profile(b))
+
+
+def _get_profile(code: str) -> dict[str, Any]:
+    profile = _store.get(code)
+    if profile is not None:
+        return profile
+    candidates = _store.ambiguous_candidates(code)
+    if candidates:
+        raise HTTPException(
+            status_code=404,
+            detail=f"{code!r} is a macrolanguage covering several languages here; "
+            f"use one of: {', '.join(candidates)}",
+        )
+    raise HTTPException(status_code=404, detail=f"Unknown language code: {code!r}")
 
 
 # Boundary layer: this is the only place in the service that catches a broad exception, and it

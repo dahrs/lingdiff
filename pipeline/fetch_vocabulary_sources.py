@@ -28,15 +28,24 @@ _SOURCES: dict[str, str] = {
     # then that code's ISO 639-1<->639-3 equivalence here) — see etymology_db_loader.py.
     "iso639-3.tab": "https://iso639-3.sil.org/sites/iso639-3/files/downloads/iso-639-3.tab",
     "iso639-3-macrolanguages.tab": "https://iso639-3.sil.org/sites/iso639-3/files/downloads/iso-639-3-macrolanguages.tab",
+    # Codes retired from earlier editions of ISO 639-3 and what replaced them — used by
+    # iso_language_codes.build_code_aliases so the API still accepts an old code.
+    "iso639-3-retirements.tab": "https://iso639-3.sil.org/sites/iso639-3/files/downloads/iso-639-3_Retirements.tab",
     "wiktionary_codes.csv": "https://raw.githubusercontent.com/droher/etymology-db/master/wiktionary_codes.csv",
     "etymology_db.csv": "https://huggingface.co/datasets/Nickmancol/etymology/resolve/main/etymology.csv",
 }
 
 
-def fetch_all(force: bool = False) -> dict[str, Path]:
+ISO_CODE_TABLES = ("iso639-3.tab", "iso639-3-macrolanguages.tab", "iso639-3-retirements.tab")
+
+
+def fetch_all(force: bool = False, only: tuple[str, ...] | None = None) -> dict[str, Path]:
+    """Downloads every source (or just the names in `only`) that isn't already on disk."""
     _RAW_DIR.mkdir(parents=True, exist_ok=True)
     paths: dict[str, Path] = {}
     for name, url in _SOURCES.items():
+        if only is not None and name not in only:
+            continue
         dest = _RAW_DIR / name
         if dest.exists() and not force:
             paths[name] = dest

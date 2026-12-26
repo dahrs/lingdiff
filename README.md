@@ -323,8 +323,8 @@ confirms the algorithm, not that the DOM renders it correctly.
 
 ## API
 
-`api/` — a small, separately-deployed FastAPI service: `GET /compare?a=<code>&b=<code>` (ISO
-639-3 or glottocode, either side) returns the exact same comparison the website computes
+`api/` — a small, separately-deployed FastAPI service: `GET /compare?a=<code>&b=<code>` (any
+ISO 639 code or a glottocode, either side) returns the exact same comparison the website computes
 (family distance, phonology, word order, morphology, writing system, vocabulary origin — full
 score + shared/only-A/only-B lists per category), as JSON, for anyone who wants the data
 without the page. See `api/README.md` for run/deploy instructions and `api/app/diff.py`'s
@@ -350,11 +350,28 @@ over them. Reads `docs/data/` directly (the same files the published site serves
 importing `pipeline.schema` — crossing the API boundary with plain dicts, validated only on
 the way *out* through `app/schemas.py`'s Pydantic response models.
 
-**Not deployed anywhere yet** — this is the application code only, written and verified by
-running the server locally (`uv run uvicorn app.main:app`) and `curl`-ing it against the real
-dataset. Any host that runs a Python ASGI app would work; actually standing up a public
-instance (choosing a host, a domain, whether/how to rate-limit) is a separate decision for
-whenever that's wanted.
+**Accepts every ISO 639 code, not just ISO 639-3.** Profiles are keyed by ISO 639-3, so
+`pipeline/backfill_iso_aliases.py` (also run at the end of a full build) writes
+`docs/data/iso_aliases.json` from SIL's own code tables, and the API reads it:
+- ISO 639-1 (`fr`), ISO 639-2/B (`fre`, `ger`, `chi`) and /T, and codes retired from earlier
+  ISO 639-3 editions, followed to SIL's stated replacement (`mol` -> Romanian). Five withdrawn
+  ISO 639-1 codes SIL doesn't list (`iw`, `in`, `ji`, `jw`, `mo`) are hardcoded in
+  `iso_language_codes._WITHDRAWN_PART1`.
+- **Macrolanguages** (`ar`/`ara`, `zh`/`zho`, `sw`, `et`, ...) resolve to the member that
+  `_MACROLANGUAGE_DEFAULT_MEMBER` names (Standard Arabic, Mandarin), else to their only member
+  with a profile. With several such members and no default (37 codes, e.g. `fa`/`per`: Iranian
+  vs. Dari Persian; `ms`, `ku`, `qu`) the API returns 404 naming the codes to use, without
+  guessing. The other way round, a member with no profile of its own resolves to its
+  macrolanguage's profile (`hr`, `sr`, `bs` -> Serbo-Croatian; `nb`, `nn` -> Norwegian).
+- **Known problem:** "only member with a profile" isn't always the member people mean. `az`
+  resolves to Iranian Azerbaijani (`azb`) because there's no North Azerbaijani profile, and
+  Marwari (`mwr`) to Shekhawati. The response always names the language it actually used.
+- The Arabic group entity (`arab1395`) is still reachable by its glottocode; `ara` means
+  Standard Arabic, matching the rest of the pipeline.
+
+**Deployed on this Raspberry Pi** as a user systemd service behind a Cloudflare quick tunnel,
+with a watchdog that restarts the tunnel when it expires. See `api/README.md`'s Deploying
+section.
 
 ## Vocabulary origin
 

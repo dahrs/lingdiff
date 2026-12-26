@@ -22,9 +22,10 @@ from pipeline.enrich_llm import LlmEnrichmentCache, enrich, fetch_wikipedia_extr
 from pipeline.etymology_db_loader import EtymologyDbData
 from pipeline.fetch_cldr_sources import fetch_all as fetch_cldr_sources
 from pipeline.fetch_sources import fetch_all
+from pipeline.fetch_vocabulary_sources import ISO_CODE_TABLES
 from pipeline.fetch_vocabulary_sources import fetch_all as fetch_vocabulary_sources
 from pipeline.glottolog_loader import GlottologGeoData
-from pipeline.iso_language_codes import build_name_to_iso3
+from pipeline.iso_language_codes import build_name_to_iso3, write_code_aliases
 from pipeline.nearest_neighbors import compute_nearest_neighbors
 from pipeline.phoible_loader import PhoibleData
 from pipeline.schema import (
@@ -120,6 +121,8 @@ def main() -> None:
         entry.farthest = [NearestNeighbor(**n) for n in result["farthest"]]
 
     _INDEX_PATH.write_text(json.dumps([e.model_dump() for e in index_entries], indent=2))
+    fetch_vocabulary_sources(only=ISO_CODE_TABLES)
+    write_code_aliases(_RAW_DIR, _INDEX_PATH.parent)
 
     print(f"\nBuilt {len(index_entries)}/{total + len(_DRAFT_GROUP_ENTITIES)} profiles.")
     if missing:
