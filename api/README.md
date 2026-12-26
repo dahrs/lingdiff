@@ -67,6 +67,19 @@ Upgrading to a stable, fixed URL needs a **named** tunnel instead, which needs a
 account with a domain added to it (`cloudflared tunnel login` + `cloudflared tunnel create` +
 `cloudflared tunnel route dns`) — not set up, since there's no domain for this project yet.
 
+The current URL is deliberately not written into any committed file, because it would go stale.
+Read it from the tunnel's log:
+
+```bash
+journalctl --user -u lingdiff-api-tunnel --no-pager | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -1
+```
+
+A quick tunnel can also expire on Cloudflare's side while the service keeps running: the log then
+repeats `Register tunnel error ... Tunnel not found` and the URL stops resolving. Fix it with
+`systemctl --user restart lingdiff-api-tunnel`, which gives a new URL, then update every consumer
+(contxt reads it from `CONTXT_LINGDIFF_API_URL` in its `.env`). A consumer on this Pi can use
+`http://127.0.0.1:8000` instead and is not affected by tunnel restarts.
+
 For a from-scratch deploy elsewhere (not on this Pi): any host that can run a Python ASGI app
 works (a plain VM with `uvicorn`/`gunicorn`, Fly.io, Render, Railway, ...); it needs read
 access to `../docs/data/` (the two directories can be deployed together, or `docs/data/` can
