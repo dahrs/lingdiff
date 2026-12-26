@@ -75,8 +75,16 @@ journalctl --user -u lingdiff-api-tunnel --no-pager | grep -oE 'https://[a-z0-9-
 ```
 
 A quick tunnel can also expire on Cloudflare's side while the service keeps running: the log then
-repeats `Register tunnel error ... Tunnel not found` and the URL stops resolving. Fix it with
-`systemctl --user restart lingdiff-api-tunnel`, which gives a new URL, then update every consumer
+repeats `Register tunnel error ... Tunnel not found` and the URL stops resolving. `Restart=` doesn't
+catch this because cloudflared never exits, so a watchdog does:
+
+- `~/.config/systemd/user/lingdiff-api-tunnel-watchdog.timer` runs
+  `lingdiff-api-tunnel-watchdog.service` every 5 minutes, which runs `deploy/tunnel_watchdog.sh`.
+- The script reads the current URL from the tunnel's log and calls `/health` up to 3 times. If every
+  try fails and the internet is reachable, it restarts the tunnel. It skips a tunnel started less
+  than 2 minutes ago. Its decisions are in `journalctl --user -u lingdiff-api-tunnel-watchdog`.
+
+Every restart, manual or by the watchdog, gives a new URL, so then update every consumer
 (contxt reads it from `CONTXT_LINGDIFF_API_URL` in its `.env`). A consumer on this Pi can use
 `http://127.0.0.1:8000` instead and is not affected by tunnel restarts.
 
